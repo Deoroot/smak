@@ -937,16 +937,16 @@ gives the definitions a profile comes to; `modOf(mod)` the profile made whole.
 | --- | --- | --- | --- |
 | planes | 32767 | 131072 | GoldSrc reads a face's plane as a signed 16 bit number |
 | nodes | 32767 | 32767 | a node's child is a signed 16 bit number, and under 0 is a leaf |
-| clipnodes | 32767 | 32767 | the same, and under 0 is a contents |
+| clipnodes | 32767 | 32767; 524288 in a bsp30ext's 32 bit ones, and 32767 walked in each hull | the same, and under 0 is a contents |
 | leaves | 32767 | 32768 | GoldSrc's visibility row; the compilers of the SDK stopped at 8192 |
 | vertices | 65535 | 65535 | an edge names them with 16 bits |
 | faces | 65535 | 65535 | a node names them with 16 bits. GoldSrc reads the faces of a leaf as signed: in the world, in practice 32768 |
 | marksurfaces | 65535 | 65535 | a leaf names its first with 16 bits |
-| texinfo | 32767 | 65535 | GoldSrc reads a face's as signed |
+| texinfo | 32767 | 32767 | both read a face's as signed |
 | edges, surfedges | not bounded | 1048576, 2097152 | |
 | models | 512 | 2048 | in GoldSrc the brush models share 512 slots with every `.mdl` and `.spr` the game loads on the map |
-| textures | not bounded | 2048 | |
-| entities | not checked | 8192 | GoldSrc's own bound is how many the game has alive at once, which the file does not tell |
+| textures | not bounded | not bounded | Xash's MAX_MAP_TEXTURES is read by nothing |
+| entities | not checked | not checked | each engine's bound is how many the game has alive at once, which the file does not tell |
 | entity text | not bounded | 2 MB, and 32 bytes at the least | |
 | texture, light, visibility bytes | not bounded | 32 MB, 32 MB, 16 MB | |
 | a lit face's width | 512 texture pixels (256 for the software renderer) | not bounded | 33 samples of light a side |
@@ -958,9 +958,9 @@ they bound its old compilers, not the engine, and today's maps pass them.
 
 ## What is not read
 
-- **BSP30ext and BSPX**: Xash's block of extra lumps after the header (`XASH`) and other tools' after the
-  lumps (`BSPX`): coloured or directional light, per-face light scale, clipnodes of 32 bits. `checkBsp` says
-  when a map has them; nothing reads them.
+- **BSP30ext's and BSPX's extra lumps**: Xash's block after the header (`XASH`) and other tools' after the
+  lumps (`BSPX`): coloured or directional light, per-face light scale. `checkBsp` says when a map has them;
+  nothing reads them. A bsp30ext's 32 bit clipnodes are read, as Xash reads them.
 - **Quake 1 (29), BSP2, Quake 3 and Source maps**: refused.
 - **Decals, sprays, menu pictures and fonts** in `.wad` files: listed in `others`, not decoded.
 - **The engine's gamma** over the light, and the brightness of each light style over time: `faceLightmap` gives

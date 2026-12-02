@@ -19,8 +19,8 @@
 // Both formats are read into the one shape below, so that nothing which reads a map asks which it is (`format`
 // says, for what must). A BSP2 map (lumps.mjs: how it is told, from Xash3D FWGS's source) widens six lumps to
 // 32 bit numbers, its nodes' and leaves' boxes to floats; the other nine lumps are the same bytes as version
-// 30's. Xash's bsp30ext (a version 30 map with its extra header, whose clipnodes may be 32 bit and are numbered
-// again for each model) is not read: its clipnodes are taken as version 30's.
+// 30's. Xash's bsp30ext (a version 30 map with its extra header) is version 30's but for its clipnodes, which
+// are 32 bit where Xash's Mod_LoadLump takes them so (`entrySizesOf`); its extra lumps are not read.
 import { readLumps, lumpBytes } from "./lumps.mjs";
 import { parseEntities } from "./entities.mjs";
 import { miptexHeader, readMiptex } from "./miptex.mjs";
@@ -122,6 +122,8 @@ const LEAF32 = {
   sizeof: 44,
 };
 const CLIPNODE32 = { planenum: 0, children: 4, sizeof: 12 };
+/** The clipnodes a version 30 map's 16 bit children can number (MAX_MAP_CLIPNODES_HLBSP). */
+export const CLIPNODES_V30 = 32767;
 const FACE32 = {
   planenum: 0,
   side: 4,
@@ -163,8 +165,20 @@ export const BSP2_ENTRY_SIZES = {
   marksurfaces: MARKSURFACE32,
   edges: EDGE32.sizeof,
 };
-/** The entry sizes of a map's format: `format` as `readBsp` and `locateLumps` give it ("bsp30", "bsp2"). */
-export const entrySizesOf = (format) => (format === "bsp2" ? BSP2_ENTRY_SIZES : ENTRY_SIZES);
+/**
+ * The entry sizes of a map's format: `format` as `readBsp` and `locateLumps` give it ("bsp30", "bsp30ext",
+ * "bsp2"), and its `lumps`. A bsp30ext's clipnodes are 12 bytes when Xash's Mod_LoadLump takes them so: the lump
+ * is not a whole number of 8 byte ones, or holds MAX_MAP_CLIPNODES_HLBSP or more of 12 (SDHLT writes them past it).
+ */
+export const entrySizesOf = (format, lumps) =>
+  format === "bsp2"
+    ? BSP2_ENTRY_SIZES
+    : format === "bsp30ext" &&
+        lumps &&
+        (lumps.clipnodes.length % CLIPNODE.sizeof ||
+          lumps.clipnodes.length / CLIPNODE32.sizeof >= CLIPNODES_V30)
+      ? { ...ENTRY_SIZES, clipnodes: CLIPNODE32.sizeof }
+      : ENTRY_SIZES;
 
 /** What a leaf, or a place in a hull, holds (CONTENTS_* of bspfile.h). */
 export const CONTENTS = {
@@ -390,7 +404,7 @@ function readTextureDirectory(bytes, lump) {
  * texinfo, textures, models, nodes, leaves, marksurfaces, clipnodes }`.
  *
  *   version        the header's first number: 30, or BSP2_VERSION (lumps.mjs) for Xash's BSP2
- *   format         "bsp30" or "bsp2"; everything below has the same shape in both
+ *   format         "bsp30", "bsp30ext" or "bsp2"; everything below has the same shape in all three
  *   lumps          { name: { name, slot, offset, length } } for all fifteen (lumps.mjs)
  *   entities       a list of entities, each a list of [key, value] pairs in the file's order (entities.mjs)
  *   planes         [{ normal, dist, type }]
@@ -404,7 +418,7 @@ function readTextureDirectory(bytes, lump) {
  *   nodes          [{ plane, children: [front, back], mins, maxs, firstFace, faceCount }]
  *   leaves         [{ contents, visOffset, mins, maxs, firstMarkSurface, markSurfaceCount, ambient: [4] }]
  *   marksurfaces   [face]
- *   clipnodes      [{ plane, children: [front, back] }]
+ *   clipnodes      [{ plane, children: [front, back] }], 32 bit children in BSP2 and a bsp30ext that has them
  *
  * The baked light and the visibility stay in the file's bytes: `faceLightmap` and `visibleFrom` read them.
  * Nodes' and leaves' `mins`/`maxs` are whole numbers in version 30 and floats in BSP2.
@@ -413,8 +427,8 @@ function readTextureDirectory(bytes, lump) {
  */
 export function readBsp(bytes) {
   const { version, format, blueShift, lumps } = readLumps(bytes);
-  const sizes = entrySizesOf(format);
-  const wide = WIDE_READERS[format];
+  const sizes = entrySizesOf(format, lumps);
+  const wide = WIDE_READERS[format === "bsp2" ? "bsp2" : "bsp30"];
   const list = (name, read) => entriesOf(bytes, lumps[name], sizes[name], read);
   return {
     bytes,
@@ -434,7 +448,7 @@ export function readBsp(bytes) {
     nodes: list("nodes", wide.nodes),
     leaves: list("leaves", wide.leaves),
     marksurfaces: list("marksurfaces", wide.marksurfaces),
-    clipnodes: list("clipnodes", wide.clipnodes),
+    clipnodes: list("clipnodes", sizes.clipnodes === CLIPNODE32.sizeof ? readClipnode32 : wide.clipnodes),
   };
 }
 
