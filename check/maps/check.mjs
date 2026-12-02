@@ -8,6 +8,8 @@ import { locateLumps, LUMP_NAMES, HEADER_SIZE } from "../../core/maps/lumps.mjs"
 import {
   readBsp,
   entrySizesOf,
+  ENTRY_SIZES,
+  CLIPNODES_V30,
   CONTENTS,
   hasLightmap,
   lightmapSize,
@@ -42,14 +44,17 @@ import { checkEntities as checkAgainstMod } from "./rules.mjs";
  * The SDK's other numbers (256000 edges, 512000 surfedges, 512 textures, 2 MB of light) bound its old
  * compilers, not the engine, which takes these lumps at whatever size they are: today's maps pass them.
  *
- * xash, from Xash3D FWGS's common/bspfile.h (MAX_MAP_*), each cut down to what the 16 bit numbers of a
- * version 30 map can name where that is less:
- *   planes 131072   edges 1048576   surfedges 2097152   models 2048   textures 2048   entities 8192
+ * xash, from the limits Xash3D FWGS's loader holds each lump to (the lumps' maxcount in mod_bmodel.c, its
+ * MAX_MAP_* from common/bspfile.h), each cut down to what the 16 bit numbers of a version 30 map can name
+ * where that is less:
+ *   planes 131072   edges 1048576   surfedges 2097152   models 2048
  *   nodes, clipnodes 32767 (MAX_MAP_CLIPNODES_HLBSP; signed shorts)   leaves 32768 (131072, but a node's
- *   child is a short)   vertices, faces, marksurfaces, texinfo 65535 (524288, 262144, 524288, 262144, but
- *   unsigned shorts)
+ *   child is a short)   vertices, faces, marksurfaces 65535 (524288, 262144, 524288, but unsigned shorts)
+ *   texinfo 32767 (262144, but dface_t's texinfo is an int16_t, as in GoldSrc)
  * and, in bytes: entity text 2 MB (MAX_MAP_ENTSTRING), textures 32 MB (MAX_MAP_MIPTEX), light 32 MB
- * (MAX_MAP_LIGHTING), visibility 16 MB (MAX_MAP_VISIBILITY).
+ * (MAX_MAP_LIGHTING), visibility 16 MB (MAX_MAP_VISIBILITY). Its MAX_MAP_TEXTURES and MAX_MAP_ENTITIES are
+ * read by nothing. A bsp30ext's 32 bit clipnodes hold BSP2's 524288, and each hull of each model walks at most
+ * 32767 (`checkBsp30ext`).
  */
 export const MAP_LIMITS = {
   goldsrc: {
@@ -71,12 +76,10 @@ export const MAP_LIMITS = {
     vertices: 65535,
     faces: 65535,
     marksurfaces: 65535,
-    texinfo: 65535,
+    texinfo: 32767,
     edges: 1048576,
     surfedges: 2097152,
     models: 2048,
-    textures: 2048,
-    entities: 8192,
     entityBytes: 0x200000,
     textureBytes: 0x2000000,
     lightBytes: 0x2000000,
@@ -121,11 +124,7 @@ const WIDEST_FACE_SOFTWARE = 256;
 const LUXEL = 16;
 /** Xash refuses an entity lump shorter than this (the `mincount` of its entities in mod_bmodel.c). */
 const XASH_LEAST_ENTITY_BYTES = 32;
-/**
- * The letters of the two blocks of extra lumps other tools add: Xash's own, after the header, and BSPX, after
- * the lumps.
- */
-const XASH_EXTRA_ID = "XASH";
+/** The letters of the block of extra lumps other tools add after the lumps (Xash's own after the header: lumps.mjs). */
 const BSPX_ID = "BSPX";
 /** Near a limit: this share of it. */
 const NEAR_LIMIT = 0.75;
@@ -154,7 +153,7 @@ function checkLumps(bytes, located, { errors }) {
       whole = false;
       continue;
     }
-    const size = entrySizesOf(located.format)[name];
+    const size = entrySizesOf(located.format, located.lumps)[name];
     if (size && lump.length % size)
       errors.push(`the ${name} lump is ${lump.length} bytes long, not a whole number of its ${size} byte entries: the engine stops with "funny lump size"`); // prettier-ignore
   }
@@ -163,7 +162,8 @@ function checkLumps(bytes, located, { errors }) {
 
 /** The counts against what the engine holds. */
 function checkCounts(bsp, engine, { errors, warnings }) {
-  const limits = engine === "xash" && bsp.format === "bsp2" ? XASH_BSP2_LIMITS : MAP_LIMITS[engine];
+  const wide = entrySizesOf(bsp.format, bsp.lumps).clipnodes !== ENTRY_SIZES.clipnodes;
+  const limits = engine === "xash" && bsp.format === "bsp2" ? XASH_BSP2_LIMITS : engine === "xash" && wide ? { ...MAP_LIMITS.xash, clipnodes: XASH_BSP2_LIMITS.clipnodes } : MAP_LIMITS[engine]; // prettier-ignore
   const counts = {
     planes: bsp.planes.length,
     nodes: bsp.nodes.length,
@@ -186,10 +186,37 @@ function checkCounts(bsp, engine, { errors, warnings }) {
     if (has > most) errors.push(`${has} ${named}: ${engine} holds ${most}`);
     else if (has > most * NEAR_LIMIT) warnings.push(`${has} ${named}: near the ${most} that ${engine} holds`);
   }
+  if (bsp.format === "bsp30ext") checkBsp30ext(bsp, engine, wide, errors);
   // not a fault, but the number an author must add the game's models and sprites to
   if (engine === "goldsrc" && counts.models - 1 > limits.models / 2)
     warnings.push(`${counts.models - 1} brush entities take ${counts.models - 1} of the ${limits.models} slots GoldSrc has for every model and sprite the game loads on this map`); // prettier-ignore
   return counts;
+}
+
+/**
+ * Xash's bsp30ext (Xash3D FWGS's mod_bmodel.c): GoldSrc reads no 32 bit clipnodes; Xash reads them only from
+ * MAX_MAP_CLIPNODES_HLBSP up (Mod_LoadClipnodes, else as 16 bit ones), and walks each hull of each model on
+ * loading, a subtree two parents share once a path, stopping the game past that many (CountDClipNodes_r).
+ */
+function checkBsp30ext(bsp, engine, wide, errors) {
+  if (wide && engine === "goldsrc") errors.push("the map is Xash's bsp30ext with 32 bit clipnodes, which Half-Life's own engine does not read: only Xash3D FWGS does"); // prettier-ignore
+  if (engine !== "xash") return;
+  if (wide && bsp.clipnodes.length < CLIPNODES_V30)
+    errors.push(`the map's ${bsp.clipnodes.length} clipnodes are 32 bit, and Xash reads 32 bit ones only from ${CLIPNODES_V30} of them: it would read these as 16 bit (Mod_LoadClipnodes)`); // prettier-ignore
+  bsp.models.forEach((model, index) =>
+    model.headNodes.forEach((head, hull) => {
+      if (hull === 0 || head < 0 || head >= bsp.clipnodes.length || (hull !== 1 && head === 0)) return; // Xash skips these too
+      let walked = 0;
+      for (const stack = [head]; stack.length && walked <= CLIPNODES_V30; ) {
+        const node = bsp.clipnodes[stack.pop()]; // a contents under 0, or a broken number checkReferences says
+        if (!node) continue;
+        walked++;
+        stack.push(...node.children);
+      }
+      if (walked > CLIPNODES_V30)
+        errors.push(`model ${index}'s hull ${hull} walks more than ${CLIPNODES_V30} clipnodes: Xash stops on loading the map ("CountDClipNodes_r: MAX_MAP_CLIPNODES (${CLIPNODES_V30}) limit exceeded")`); // prettier-ignore
+    }),
+  );
 }
 
 // ── what points at what ────────────────────────────────────────────────────
@@ -440,8 +467,8 @@ function inspect(bytes, engine, folders, located, report, against) {
     (engine === "goldsrc" ? warnings : facts).push(
       "the entities and the planes have changed places in the header, as in Half-Life: Blue Shift. GoldSrc reads such a map only for the game folder bshift; Xash tells by itself",
     );
-  if (bytes.toString("latin1", HEADER_SIZE, HEADER_SIZE + XASH_EXTRA_ID.length) === XASH_EXTRA_ID)
-    facts.push("the map has Xash's block of extra lumps after its header, which is not read here");
+  if (bsp.format === "bsp30ext")
+    facts.push(`the map is Xash's bsp30ext, its clipnodes ${entrySizesOf(bsp.format, bsp.lumps).clipnodes === ENTRY_SIZES.clipnodes ? 16 : 32} bit a child; its block of extra lumps after the header is not read here`); // prettier-ignore
   if (bytes.includes(BSPX_ID, HEADER_SIZE, "latin1") && endsWithExtraLumps(bytes, located))
     facts.push("the map has a block of extra lumps (BSPX) after its own, which is not read here");
   checkReferences(bsp, engine, report);
