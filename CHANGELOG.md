@@ -3,6 +3,33 @@
 The newest first. A version that changes what a model's file looks like, or that a model made before needs
 mending for, says so under **Mind**.
 
+## 1.6.0, the map forge (2026-12-06)
+
+One new optional pack, ported from a Godot game's level forge and put into English whole (code, sheets, keys and
+values). The kit is 62655 lines, as in 1.5.0: the pack adds none of them; packs/forge is 9004 lines of its 9300.
+
+- **`packs/forge`**, a new pack: a place made from a **sheet**, a JSON file of rooms on a plan (rooms, doors, stairs,
+  vaults and roofs, shapes, props, enemies, loot, lights), and checked: every room reached, the path walked by a body
+  of the player's size, the stairs climbable, the doors wide enough, the dark places measured. `node
+  packs/forge/bin.mjs forge|check|view|capture|map|compare <sheet>`.
+- **A GoldSrc profile.** A sheet with `"profile": "goldsrc"` is in GoldSrc units, turned into metres and back so its
+  whole numbers come back whole, and held to a GoldSrc player: 72 tall, a step of 18, doors of 48 x 80 at least,
+  corridors of 64, 80 of headroom; each monster's body through the doors of the rooms it is put in.
+- **The map.** `map` writes the place as a Valve 220 `.map` through the kit's `make/maps/source.mjs`: floors,
+  walls cut by the doors, ceilings, gates and secret doors, props in `func_detail`, water, and a sky box round all (or
+  the map sealed by its own rooms), with textures fitted from the game's `.wad` files; the entities: starts, lights
+  and the sun, and for the msscript plugin checkpoints, monsters, loot, arenas, waves, bosses, triggers, buttons and
+  spawns. A brush past +-8000 units or 3000 entities is an error of the export (measured in Xash3D FWGS). With
+  `--compile` the map is compiled with VHLT and must pass map-check, map-reach and `compare`.
+- **`compare`** holds the compiled map against the sheet: each room's floor sampled where the forge stands a player,
+  each door walked across, every entity found at its place, the places the walk test does not reach, and a leak.
+  Style targets (`goldsrc.targets`) are measured as `smak map-measure` does and said as notes.
+- **The viewer** (Babylon.js, after `npm install` in `packs/forge`): the place in 3D in a browser with the checks
+  beside it and a fault shown in red, a walk mode with the GoldSrc player's body, the compiled map's faces in the same
+  camera (`serve.mjs --bsp`), and pictures taken headless (`capture`, Playwright).
+
+Guide: docs/FORGE.md. Test: `test/212-pack-forge.mjs` in the selftest; the pack's own in `packs/forge/test`.
+
 ## 1.5.0, what the Hive remaster taught the kit (2026-11-24)
 
 Six things that went wrong or cost a round in the Hive City remaster (22 zones, PrimeXT, played in Xash3D FWGS), each
