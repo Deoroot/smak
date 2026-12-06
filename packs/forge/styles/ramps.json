@@ -1,0 +1,10 @@
+{
+  "name": "ramps",
+  "note": "The ideas of Habitat Forge done on the GPU: the light of each pixel reduced to `steps` tones of its material's color (dithering between tones, speck per texel, cold tint in shadow and warm tint in light) and an outline where depth or the face jumps. No screen bit reduction.",
+  "lines": 450,
+  "bits": 8,
+  "dither": 0,
+  "vignette": { "strength": 0.25, "radius": 1.15, "softness": 0.6 },
+  "ramp": { "steps": 6, "dither": 0.6, "speck": 0.25, "ceiling": 1.2, "shadow_tint": "#7c8cc0", "light_tint": "#fff0d4" },
+  "outline": { "strength": 0.45, "depth": 0.06, "normal": 0.55 }
+}

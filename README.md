@@ -5,7 +5,7 @@ makes content for **GoldSrc games**, Half-Life and its mods: maps, models, anima
 short scripts with it and draws what it made to check its own work. The person it works for then plays the result in
 their game.
 
-![version](https://img.shields.io/badge/version-1.0.0-blue)
+![version](https://img.shields.io/badge/version-1.6.0-blue)
 ![tests](https://img.shields.io/badge/tests-513%20passing-brightgreen)
 ![node](https://img.shields.io/badge/node-18%2B-339933)
 ![dependencies](https://img.shields.io/badge/dependencies-0%20required-brightgreen)
@@ -16,6 +16,11 @@ their game.
 
 *plaza-01, a forum for a role-play server of The Specialists on Xash3D. An agent wrote it as a script with SMAK; its
 owner walked it in the game and kept it.*
+
+## What is new
+
+1.6.0 brings the map forge (`packs/forge`, [docs/FORGE.md](docs/FORGE.md)): a place from a JSON sheet of rooms, checked,
+walked, seen in a viewer and written as a GoldSrc map. Every version: [CHANGELOG.md](CHANGELOG.md).
 
 ## What 1.0 means
 

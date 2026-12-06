@@ -114,6 +114,7 @@ const areas = [
   "209-pack-signs", // the signs pack (packs/signs): a sign drawn by a program onto a texture: its stroke font, words laid in a box, the shapes, neon's glow and emissive, a lit panel, paint worn over a material of packs/materials with its set carried over and taken by packs/gltf's lit way, a plate, the folder a .wad checkWad passes, the sheet, the command's refusals
   "210-kit-faults", // what a district found in 1.4: a uv in texels refused in a sentence (D14), rails no room (D4), a dark room's place (D5), form's count of what it measured (D3), the compile's log written (D9), carve's hidden faces (D2), the picture helper
   "211-pack-remaster", // the remaster pack (packs/remaster): two zones on the kit's two rooms held to their boxes, each fault said, the zones' textures in one .wad, what an eye sees that a zone cannot change, the commands
+  "212-pack-forge", // the forge pack (packs/forge): a place forged from a sheet and checked, a sheet in GoldSrc units turned into metres and back, the GoldSrc checks (door, corridor, headroom, stairs) each failed by a seeded fault, the plan written as a Valve 220 map with the game's entities that checkPlan passes
 ];
 
 // one after another: each file runs its cases as it is loaded, and the servers' cases wait for their answers

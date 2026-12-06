@@ -1,0 +1,17 @@
+{
+  "name": "smak-forge",
+  "private": true,
+  "type": "module",
+  "description": "SMAK's forge: a place from a JSON sheet of rooms, doors and shapes, checked, walked and drawn in a Babylon viewer, and written as a Valve 220 .map (docs/FORGE.md).",
+  "dependencies": {
+    "@babylonjs/core": "9.38.1",
+    "@babylonjs/loaders": "9.38.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.64.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

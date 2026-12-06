@@ -21,7 +21,8 @@
     "packs/materials": 1050,
     "packs/godot": 400,
     "packs/signs": 560,
-    "packs/remaster": 400
+    "packs/remaster": 400,
+    "packs/forge": 9300
   },
   "ratchet": {
     "lines": 62660,

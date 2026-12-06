@@ -1,0 +1,37 @@
+{
+  "place": "goldsrc-test",
+  "layer": 0,
+  "name": "The forge's GoldSrc test: a hall, a stair up and a loft",
+  "note": "GoldSrc units (profile goldsrc): a player is 72 tall. The forge's axes: x east, y up, z south; box = [x0, z0, x1, z1]. The hall and the loft are joined by a straight stair 96 high; a torch lights the hall, two monsters wait in the loft by its checkpoint, an item lies there.",
+  "profile": "goldsrc",
+  "entrance": "hall",
+  "exits": [],
+  "door": { "width": 96, "height": 112 },
+  "eye": 64,
+  "light": { "ambient": 0.081, "sky": 0.1, "dark": [0, 100], "note": "a test map: no darkness goal" },
+  "fights": { "enemies": { "small": 2 } },
+  "rooms": [
+    { "id": "hall", "name": "Hall", "type": "room", "box": [0, 0, 512, 384], "y0": 0, "height": 192,
+      "lights": [ { "source": "torch", "side": "n", "at": 0.5 }, { "source": "torch", "side": "s", "at": 0.5 }, { "source": "sodium", "x": 320, "z": 192, "y": 160 } ],
+      "covering": "a flat ceiling: the map is indoors", "purpose": "where the players start", "state": "empty", "play": "the start: walk east to the stair" },
+    { "id": "stair", "name": "Stair", "type": "stair", "box": [512, 128, 768, 256], "y0": 0, "height": 224,
+      "climb": { "from": "w", "to": "e", "rise": 96 },
+      "covering": "a flat ceiling: the map is indoors", "purpose": "climb to the loft", "state": "empty", "play": "a straight stair of six steps" },
+    { "id": "loft", "name": "Loft", "type": "room", "box": [768, 0, 1152, 384], "y0": 96, "height": 160,
+      "lights": [ { "source": "lamp" } ], "fight": "small", "loot": 1,
+      "covering": "a flat ceiling: the map is indoors", "purpose": "a fight and a reward", "state": "guarded", "play": "two monsters, a checkpoint, an item" }
+  ],
+  "doors": [
+    { "a": "hall", "b": "stair", "y": 0 },
+    { "a": "stair", "b": "loft", "y": 96 }
+  ],
+  "path": ["hall", "stair", "loft"],
+  "figures": [ { "faction": "player", "room": "hall", "x": 96, "z": 192, "heading": 90, "pose": "standing", "note": "where the game starts" } ],
+  "goldsrc": {
+    "monsters": { "*": "monsters/giantrat" },
+    "loot": { "item": "health_apple", "count": 2 },
+    "checkpoints": [ { "room": "loft", "x": 832, "z": 192, "radius": 96 } ],
+    "starts": 4,
+    "sky": "3dm_stuka"
+  }
+}

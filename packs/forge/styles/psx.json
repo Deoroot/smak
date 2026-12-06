@@ -1,0 +1,10 @@
+{
+  "name": "psx",
+  "note": "The game as it is today (docs/psx_style.md): the profile's light and fog, 270 internal lines, 5 bits per channel with 4x4 Bayer dithering (shaders/posproceso_psx.gdshader) and the profile's vignette (postproceso.gdshader).",
+  "lines": 270,
+  "bits": 5,
+  "dither": 1.0,
+  "vignette": { "strength": 0.35, "radius": 1.1, "softness": 0.6 },
+  "ramp": null,
+  "outline": null
+}
