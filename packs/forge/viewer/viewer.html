@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="at">
+<head>
+<meta charset="utf-8">
+<title>Forge viewer (Babylon)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #d4d0c8; color: #000; font: 12px "Segoe UI", Tahoma, Arial, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  #bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #d4d0c8; border-bottom: 1px solid #808080; flex: none; }
+  #bar .sep { width: 2px; height: 20px; margin: 0 4px; border-left: 1px solid #808080; border-right: 1px solid #fff; }
+  button, select, input { font: inherit; }
+  button { min-width: 62px; padding: 3px 8px; background: #d4d0c8; border: 2px solid; border-color: #fff #404040 #404040 #fff; cursor: default; }
+  button:active, button.on { border-color: #404040 #fff #fff #404040; background: #e8e6e0; font-weight: bold; padding: 4px 7px 2px 9px; }
+  input#seed { width: 80px; }
+  #tabs { display: flex; gap: 2px; padding: 6px 6px 0; background: #d4d0c8; flex: none; }
+  .tab { min-width: 0; padding: 3px 12px; border-bottom: none; text-transform: capitalize; }
+  .tab.on { padding: 4px 12px 3px; margin-top: -3px; border-color: #fff #404040 #d4d0c8 #fff; }
+  #panel { width: 230px; flex: none; overflow-y: auto; padding: 4px 6px; background: #d4d0c8; border-right: 2px solid #808080; }
+  #panel fieldset { margin: 4px 0 8px; padding: 4px 8px 8px; border: 2px groove #fff; }
+  #panel legend { padding: 0 3px; }
+  #panel .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  #panel .row label { min-width: 46px; }
+  #panel .row input[type=range] { width: 112px; flex: none; }
+  #panel .value { width: 38px; flex: none; text-align: right; }
+  #panel .note { color: #404040; font-size: 11px; margin-top: 4px; }
+  #panel .mark { display: block; padding: 1px 0; }
+  #panel .comp { padding: 1px 0; }
+  #panel .comp.ok .mark_sign { color: #107010; font-weight: bold; }
+  #panel .comp.bad { color: #a00000; font-weight: bold; }
+  #panel .fault { margin: 1px 0 3px 14px; padding: 2px 4px; font-size: 11px; background: #fff; border: 1px solid #c0a0a0; cursor: pointer; word-break: break-word; }
+  #panel .fault:hover, #panel .fault.on { background: #ffe0e0; border-color: #a00000; }
+  #panel .fault.spot::before { content: "◆ "; color: #d00000; }
+  #centre { display: flex; flex: 1; min-height: 0; }
+  #view { position: relative; flex: 1; min-width: 0; background: #50555c; overflow: hidden; }
+  #view canvas { display: block; position: absolute; left: 0; bottom: 0; outline: none; }
+  #labels { position: absolute; left: 0; bottom: 0; pointer-events: none; overflow: hidden; }
+  #inspector { width: 330px; flex: none; overflow-y: auto; padding: 6px; background: #d4d0c8; border-left: 2px solid #fff; box-shadow: -1px 0 0 #808080; }
+  #inspector h2 { margin: 0 0 6px; font-size: 13px; background: #0a246a; color: #fff; padding: 2px 5px; }
+  #inspector table { width: 100%; border-collapse: collapse; background: #fff; border: 2px solid; border-color: #808080 #fff #fff #808080; }
+  #inspector td { padding: 2px 5px; vertical-align: top; border-bottom: 1px solid #e4e4e4; }
+  #inspector td:first-child { color: #404040; width: 74px; white-space: nowrap; }
+  #inspector .rule { margin: 8px 0 4px; padding: 5px; background: #ffffe1; border: 1px solid #000; font-family: Consolas, "Courier New", monospace; font-size: 11px; word-break: break-all; }
+  #inspector .note { color: #404040; margin: 4px 0; }
+  #inspector .legend { margin-top: 10px; font-size: 11px; line-height: 1.6; }
+  .sw { display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 5px; border-top: 3px solid; }
+  #state { flex: none; padding: 3px 8px; background: #d4d0c8; border-top: 1px solid #fff; box-shadow: 0 -1px 0 #808080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #error { display: none; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 520px; padding: 14px; background: #d4d0c8; border: 2px solid; border-color: #fff #404040 #404040 #fff; z-index: 9; }
+  #error b { color: #a00000; }
+  #walk-help { display: none; position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; background: rgba(20, 20, 24, 0.75); color: #fff; font-size: 11px; pointer-events: none; }
+  #notice { display: none; position: absolute; left: 8px; top: 8px; right: 8px; padding: 4px 8px; background: #ffffe1; border: 1px solid #000; font-family: Consolas, "Courier New", monospace; font-size: 11px; word-break: break-all; user-select: text; z-index: 5; }
+  #inspector #b-copy { margin-top: 6px; }
+  #changes { display: none; position: absolute; right: 8px; bottom: 8px; width: 300px; max-height: 45%; overflow-y: auto; padding: 6px 8px; background: #d4d0c8; border: 2px solid; border-color: #fff #404040 #404040 #fff; z-index: 6; }
+  #changes ol { margin: 4px 0; padding-left: 20px; font-size: 11px; }
+  #changes button { min-width: 0; margin: 4px 4px 0 0; }
+  #crosshair { display: none; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #fff; border: 1px solid #000; pointer-events: none; }
+  .lbl, .spacing { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; user-select: none; }
+  .lbl { font-size: 11px; color: #fff; background: rgba(20, 20, 24, 0.78); padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.35); }
+  .lbl-upper { background: rgba(60, 40, 110, 0.85); }
+  .lbl-fight { background: rgba(160, 20, 20, 0.88); border-color: #ff8080; font-weight: bold; }
+  .lbl-view { background: rgba(130, 10, 110, 0.85); border-color: #ff7be8; font-size: 10px; }
+  .spacing { width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 9px; background: #ffc21a; color: #000; border: 1px solid #000; font-weight: bold; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="tabs"></div>
+  <div id="bar">
+    <button data-view="floorplan">Plan</button><button data-view="iso">Iso</button><button data-view="3d">3D</button><button id="b-walk" title="First person: mouse to look (click the view), WASD or arrows, Shift runs, Esc leaves">Walk</button><button id="b-edit" title="Drag doors, torches, figures and placed props; Q / E turn; Ctrl+Z undoes; 'Write to the sheet' saves it">Edit</button>
+    <span class="sep"></span>
+    <button id="b-roofs">Roofs</button><button id="b-annot" class="on">Annotations</button><button id="b-light" title="The sheet's lights (torches, candles...) with shadow, no sun; the route painted on the floor: dark purple, red the long dark stretch, yellow light">Light</button>
+    <span class="sep"></span>
+    <label>Storey <select id="storey"><option value="all">all</option><option value="ground">ground</option><option value="upper">upper</option></select></label>
+    <span class="sep"></span>
+    <label>Textures <select id="textures" title="flat: mock-up colours; painted: our own (materials.mjs)"><option value="flat">flat</option><option value="painted">painted</option></select></label>
+    <span class="sep"></span>
+    <label>Style <select id="style" title="flat: the mock-up; psx: today's game (270 lines, 5 bits, the profile's light and fog); ramps: per-pixel light in tones of the material, with an outline (styles/)"><option value="plain">flat</option><option value="psx">psx</option><option value="ramps">ramps</option></select></label>
+    <label>Sky <select id="sky" title="The place's profile (surroundings.profiles of the sheet): sky, ambient light, sky light and fog"></select></label>
+    <span class="sep"></span>
+    <label>Map <select id="mapsource" disabled title="The compiled map (serve.mjs --bsp place.bsp --game folder): compiled alone, both (the compiled see-through over the sheet's), differences (compare.mjs: red filled, orange higher, yellow lower, magenta no floor, blue not reached, grey the walls' band; red boxes the faults)"><option value="sheet">sheet</option><option value="compiled">compiled</option><option value="both">both</option><option value="differences">differences</option></select></label>
+    <span class="sep"></span>
+    <label>Framing <select id="framing" title="The sheet's named views ('framings'): camera, storey and roofs"></select></label><button id="b-framing" title="Copies the current view as a line of 'framings' for the sheet">Save framing</button>
+  </div>
+  <div id="centre">
+    <div id="panel"></div>
+    <div id="view"><div id="error"></div><div id="notice"></div><div id="changes"></div><div id="crosshair"></div><div id="walk-help">Walk: click the view to look with the mouse · WASD / arrows · Shift runs · Space jumps · Esc leaves</div></div>
+    <div id="inspector"></div>
+  </div>
+  <div id="state">Loading the plan...</div>
+</div>
+<script type="module" src="./dist/viewer.js"></script>
+</body>
+</html>

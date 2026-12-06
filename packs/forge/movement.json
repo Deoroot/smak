@@ -1,0 +1,29 @@
+{
+  "_notes": {
+    "what": "The player movement the forge viewer walks with and the walk check jumps with (jump_height). From the RPG the forge was made for: speeds that approach their goal exponentially (response 9/s), two gravities (held to the ground and a slow fall), a jump that rises straight and falls slowly, air control by direction, half a step after landing.",
+    "units": "m, s, m/s, m/s², 1/s"
+  },
+  "walk_speed": 2.6,
+  "run_speed": 4.6,
+  "crouch_speed": 1.3,
+  "back_factor": 0.6,
+  "side_factor": 0.8,
+  "response": 9,
+  "stop_cutoff": 0.01,
+  "air_response": 9,
+  "air_forward": 1,
+  "air_side": 0.33,
+  "air_back": 0.1,
+  "gravity": 30,
+  "fall_gravity": 16,
+  "fall_start": 4.5,
+  "jump_height": 1.3,
+  "rise_time": 0.2,
+  "jump_buffer": 0.35,
+  "landing_brake": 0.5,
+  "landing_time": 0.3,
+  "step_height": 0.45,
+  "stride_length": 1.2,
+  "crouch_stride_length": 0.6,
+  "pitch_variation": 0.2
+}

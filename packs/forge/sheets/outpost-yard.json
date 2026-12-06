@@ -1,0 +1,81 @@
+{
+  "place": "outpost-yard",
+  "layer": 0,
+  "name": "The forge's outdoor and indoor showcase: a canyon yard, a hall with a catwalk, a tunnel and a control room",
+  "note": "GoldSrc units (profile goldsrc). x east, y up, z south; box = [x0, z0, x1, z1]. The yard is open to the sky, walled by cliffs on three sides, its ground swelling, boulders strewn off the lane; the hall holds the prop kit (catwalk and stair, crates, pipes, a tray, beams, tanks, consoles, barriers, lamps); the tunnel is lit along its walls by the fill, the control room is red with alarm. Sealed by its own rooms (goldsrc.sky_box false).",
+  "profile": "goldsrc",
+  "entrance": "yard",
+  "exits": [],
+  "door": { "width": 128, "height": 128 },
+  "eye": 64,
+  "light": { "ambient": 0.081, "sky": 0.12, "dark": [0, 100], "fill": { "spacing": 288 }, "note": "the sun outside; fixtures inside, by the rooms' size and mood" },
+  "materials": {
+    "concrete": { "pattern": "coursed", "inks": ["#8a8a84", "#5e5e5a", "#7a7a74"], "course": 32, "piece": 64, "variation": 0, "joint": 1, "noise": 0.1, "tone": 0.06 },
+    "hazard_wall": { "pattern": "coursed", "inks": ["#7e7e7a", "#c8a020", "#5a5a56"], "course": 32, "piece": 64, "variation": 0, "joint": 1, "noise": 0.08, "tone": 0.05 },
+    "plate": { "pattern": "coursed", "inks": ["#7a7e80", "#4a4e50", "#8a8e90"], "course": 8, "piece": 8, "variation": 0.5, "joint": 1, "noise": 0.06, "tone": 0.03 }
+  },
+  "rooms": [
+    { "id": "yard", "name": "Canyon yard", "type": "outdoor", "sky": true, "box": [0, 0, 1536, 1024], "y0": 0, "height": 576,
+      "mat": { "wall": "rock", "floor": "earth" },
+      "shapes": [
+        { "shape": "ground", "cell": 128, "relief": 40, "wavelength": 640, "apron": 96 },
+        { "shape": "cliffs", "sides": ["n", "w", "s"], "depth": 160, "spacing": 224, "reach": 0.92, "overhangs": 0.35, "clear": 48 },
+        { "shape": "rocks", "jitter": 0.9, "scatter": 4, "size": 72, "reach": 0.25, "lane": 160, "clear": 96 },
+        { "shape": "kit", "type": "barrier", "place": "door", "door": "hall", "hand": "both", "n": 1, "length": 72, "from_wall": 8 },
+        { "shape": "kit", "type": "crates", "place": "scatter", "n": 1, "size": 48, "lane": 160 }
+      ],
+      "purpose": "where the players arrive", "state": "quiet; dust over the rocks", "play": "the start: cross the yard to the hall's door" },
+    { "id": "hall", "name": "Hall", "type": "room", "box": [1536, 128, 2304, 896], "y0": 0, "height": 320, "mood": "sodium",
+      "mat": { "wall": "concrete", "floor": "plate", "ceiling": "metal" },
+      "trim": [ { "mat": "beam", "y": 0, "height": 32 } ],
+      "covering": "a flat ceiling of steel",
+      "shapes": [
+        { "shape": "kit", "type": "beams", "spacing": 128 },
+        { "shape": "kit", "type": "catwalk", "place": "wall", "side": "n", "at": 0.55, "span": 0.86, "y": 144, "width": 96, "stair": "start", "spacing": 128 },
+        { "shape": "kit", "type": "pipes", "place": "wall", "side": "s", "span": 0.9, "n": 2, "radius": 6, "y": 232 },
+        { "shape": "kit", "type": "tray", "place": "wall", "side": "e", "span": 0.5, "at": 0.2, "y": 256 },
+        { "shape": "kit", "type": "crates", "place": "corner", "corner": "se", "n": 3, "size": 48 },
+        { "shape": "kit", "type": "tank", "place": "corner", "corner": "sw", "radius": 40, "height": 112 },
+        { "shape": "kit", "type": "console", "place": "door", "door": "tunnel", "hand": "right", "width": 64, "depth": 28, "height": 40 },
+        { "shape": "kit", "type": "crates", "place": "scatter", "n": 2, "size": 40, "lane": 128 },
+        { "shape": "kit", "type": "lamp", "place": "wall", "side": "s", "y": 160, "spacing": 256 }
+      ],
+      "purpose": "the hall of the outpost", "state": "lamps on; crates stacked", "play": "climb to the catwalk, or cross to the tunnel" },
+    { "id": "tunnel", "name": "Tunnel", "type": "room", "box": [2304, 448, 3072, 640], "y0": 0, "height": 160, "mood": "cold",
+      "mat": { "wall": "hazard_wall", "floor": "plate", "ceiling": "metal" },
+      "covering": "a flat ceiling",
+      "shapes": [ { "shape": "kit", "type": "pipes", "place": "ceiling", "n": 2, "radius": 5 } ],
+      "purpose": "the way to the control room", "state": "empty", "play": "a straight run, lit along its walls" },
+    { "id": "control", "name": "Control room", "type": "room", "box": [3072, 256, 3456, 832], "y0": 0, "height": 192, "mood": "alarm",
+      "mat": { "wall": "concrete", "floor": "plate", "ceiling": "metal" },
+      "covering": "a flat ceiling",
+      "shapes": [
+        { "shape": "kit", "type": "console", "place": "wall", "side": "e", "length": 192, "at": 0.3, "width": 192, "depth": 28, "height": 40 },
+        { "shape": "kit", "type": "console", "place": "wall", "side": "e", "length": 192, "at": 0.75, "width": 192, "depth": 28, "height": 40 },
+        { "shape": "kit", "type": "tank", "place": "corner", "corner": "nw", "radius": 32, "height": 96 },
+        { "shape": "kit", "type": "lamp", "place": "wall", "side": "w", "y": 144, "at": 0.2 }
+      ],
+      "purpose": "the outpost's control room", "state": "the alarm is on", "play": "the end of the walk" }
+  ],
+  "doors": [
+    { "a": "yard", "b": "hall", "width": 160, "height": 192 },
+    { "a": "hall", "b": "tunnel", "width": 128, "height": 128 },
+    { "a": "tunnel", "b": "control", "width": 128, "height": 128 }
+  ],
+  "path": ["yard", "hall", "tunnel", "control"],
+  "figures": [ { "faction": "player", "room": "yard", "x": 352, "z": 512, "heading": 90, "pose": "standing", "note": "where the game starts" } ],
+  "goldsrc": {
+    "sky_box": false,
+    "sky": "3dm_stuka",
+    "sun": { "color": [255, 226, 196], "brightness": 220, "pitch": -50, "yaw": 40 },
+    "starts": 4,
+    "materials": {
+      "rock": { "name": "rocks", "wad": "specialists.wad" },
+      "earth": { "name": "dusty1", "wad": "specialists.wad" },
+      "concrete": { "name": "crete36", "wad": "specialists.wad" },
+      "hazard_wall": { "name": "h_concrete4", "wad": "specialists.wad", "scale": 0.5 },
+      "plate": { "name": "mr_floorplate", "wad": "meridian.wad" }
+    },
+    "models": [ { "model": "models/tsm_uplink.mdl", "room": "yard", "side": "s", "at": 0.55, "from_wall": 176, "clip": "auto" } ]
+  }
+}
