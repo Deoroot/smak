@@ -1,6 +1,7 @@
 // Xash3D's BSP2 read beside version 30: one small map written here in both layouts (no game file), told
 // apart by its header, read into the same shape with the same numbers, walked, lit and seen alike; BSP2's
-// 32 bit numbers and float boxes kept whole; a BSP2 map whose light is grey; and checkBsp on each.
+// 32 bit numbers and float boxes kept whole; a BSP2 map whose light is grey; and checkBsp on each. Xash's
+// bsp30ext too: version 30 with Xash's extra header, its clipnodes 32 bit where Xash's loader takes them so.
 import * as maps from "../check/maps/index.mjs";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -98,8 +99,9 @@ function texturesLump() {
 }
 
 /**
- * The map's file in one layout: `format` "bsp30" or "bsp2". `map` the lists above, changed where a case
- * wants; `light` the lighting lump.
+ * The map's file in one layout: `format` "bsp30", "bsp2" or "bsp30ext" (version 30, Xash's extra header with
+ * its twelve lumps empty, as SDHLT's -engine xash writes it, and 32 bit clipnodes). `map` the lists above,
+ * changed where a case wants; `light` the lighting lump.
  */
 function written(format, map = {}, light = LIGHT_RGB) {
   const m = { PLANES, VERTICES, EDGES, SURFEDGES, TEXINFO, FACES, NODES, LEAVES, MARKSURFACES, CLIPNODES, MODELS, ...map }; // prettier-ignore
@@ -145,7 +147,7 @@ function written(format, map = {}, light = LIGHT_RGB) {
           b.writeInt32LE(f.lightOffset, 16);
         }),
     lighting: light,
-    clipnodes: wide
+    clipnodes: wide || format === "bsp30ext"
       ? packed(m.CLIPNODES, 12, (b, c) => ints(b, 0, [c.plane, ...c.children]))
       : packed(m.CLIPNODES, 8, (b, c) => {
           b.writeInt32LE(c.plane, 0);
@@ -179,8 +181,10 @@ function written(format, map = {}, light = LIGHT_RGB) {
   };
   const header = Buffer.alloc(4 + ORDER.length * 8);
   header.writeInt32LE(wide ? BSP2 : 30, 0);
-  const parts = [header];
-  let at = header.length;
+  const extra = Buffer.alloc(format === "bsp30ext" ? 8 + 12 * 8 : 0);
+  if (extra.length) extra.write("XASH", 0, "latin1"), extra.writeInt32LE(4, 4);
+  const parts = [header, extra];
+  let at = header.length + extra.length;
   ORDER.forEach((name, slot) => {
     const bytes = lumps[name];
     header.writeInt32LE(at, 4 + slot * 8);
@@ -329,4 +333,49 @@ test("`smak check` on a .bsp is map-check, BSP2 included (it was read as a studi
   sure(x.code === 0 && /PASS/.test(x.out) && /BSPX/.test(x.out), `bspx: ${x.code} ${x.out} ${x.err}`);
   // map-check and check say the same
   sure(/PASS: fit for xash/.test(runRefused(SMAK_CLI, "map-check", file, "--engine", "xash").out), "map-check");
+});
+
+// a bsp30ext's clipnodes: the room's six, then as many more (all to empty) as make the 32767 from which Xash reads
+// 32 bit ones (fewer of 12 bytes it reads as 16 bit ones)
+const PADDED = (nodes) => [...nodes, ...Array.from({ length: maps.CLIPNODES_V30 - nodes.length }, () => ({ plane: 0, children: [-1, -1] }))]; // prettier-ignore
+
+test("a bsp30ext map is told by Xash's extra header, and its 32 bit clipnodes read as Xash reads them", () => {
+  const ext = written("bsp30ext", { CLIPNODES: PADDED(CLIPNODES) });
+  const read = maps.readBsp(ext);
+  sure(read.format === "bsp30ext" && read.version === 30, `${read.format} ${read.version}`);
+  sure(maps.entrySizesOf("bsp30ext", read.lumps).clipnodes === 12, "12 byte clipnodes, as Mod_LoadLump takes them");
+  sure(JSON.stringify(read.clipnodes) === JSON.stringify(PADDED(CLIPNODES)), "the clipnodes as they were written");
+  sure(JSON.stringify(read.faces) === JSON.stringify(a.faces), "the other lumps as version 30's");
+  sure(maps.contentsAt(read, [64, 64, 64], { hull: 1 }) === -1 && maps.contentsAt(read, [64, 64, 10], { hull: 1 }) === -2, "walked by hull 1");
+  const xash = maps.checkBsp(ext, { engine: "xash" });
+  sure(!xash.errors.length, xash.errors.join("; "));
+  sure(xash.facts.some((f) => /bsp30ext, its clipnodes 32 bit/.test(f)), xash.facts.join("; "));
+  const goldsrc = maps.checkBsp(ext, { engine: "goldsrc" });
+  sure(goldsrc.errors.some((e) => /32 bit clipnodes, which Half-Life's own engine does not read/.test(e)), goldsrc.errors.join("; "));
+  // with 16 bit clipnodes it is version 30's but for the header, and GoldSrc takes it
+  const narrow = written("bsp30", {});
+  const narrowExt = Buffer.concat([narrow.subarray(0, 124), Buffer.from("XASH\x04\0\0\0", "latin1"), Buffer.alloc(96), narrow.subarray(124)]);
+  for (let slot = 0; slot < ORDER.length; slot++) narrowExt.writeInt32LE(narrowExt.readInt32LE(4 + slot * 8) + 104, 4 + slot * 8);
+  const n = maps.readBsp(narrowExt);
+  sure(n.format === "bsp30ext" && JSON.stringify(n.clipnodes) === JSON.stringify(a.clipnodes), "16 bit clipnodes kept");
+  sure(!maps.checkBsp(narrowExt, { engine: "goldsrc" }).errors.length, "GoldSrc reads it");
+});
+
+test("a bsp30ext held to what Xash holds: 32 bit clipnodes under 32767, and a hull that walks past 32767", () => {
+  // seven of 12 bytes are not whole 8 byte ones: 32 bit, which Xash reads as 16 bit under 32767 of them
+  const few = maps.checkBsp(written("bsp30ext", { CLIPNODES: [...CLIPNODES, { plane: 0, children: [-1, -1] }] }), { engine: "xash" });
+  sure(few.errors.some((e) => /7 clipnodes are 32 bit, and Xash reads 32 bit ones only from 32767/.test(e)), few.errors.join("; "));
+  // 17 nodes each with the next on both sides: the world's hull 1 walks 2^17 - 1 of them, though there are 17
+  const shared = Array.from({ length: 17 }, (_, i) => ({ plane: 0, children: i < 16 ? [i + 1, i + 1] : [-1, -2] }));
+  const walked = maps.checkBsp(written("bsp30ext", { CLIPNODES: PADDED(shared) }), { engine: "xash" });
+  sure(walked.errors.some((e) => /model 0's hull 1 walks more than 32767 clipnodes/.test(e)), walked.errors.join("; ") || "passed");
+  sure(walked.errors.length === 1, walked.errors.join("; "));
+});
+
+test("Xash's limits are what its loader reads: texinfo a signed short, no count of textures or entities", () => {
+  const { xash } = maps.MAP_LIMITS;
+  sure(xash.texinfo === 32767 && xash.clipnodes === 32767, `${xash.texinfo} ${xash.clipnodes}`);
+  sure(!("textures" in xash) && !("entities" in xash), Object.keys(xash).join(", "));
+  const texinfo = Array.from({ length: 32768 }, () => TEXINFO[0]);
+  sure(maps.checkBsp(written("bsp30", { TEXINFO: texinfo }), { engine: "xash" }).errors.some((e) => /32768 texinfo: xash holds 32767/.test(e)), "32768 texinfo");
 });

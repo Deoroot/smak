@@ -14,6 +14,9 @@
 // and engine/common/mod_bmodel.c, Mod_LoadBmodelLumps: `switch( header->version )` takes HLBSP_VERSION (and
 // only there looks for Blue Shift's swapped lumps or Xash's extra header), Q1BSP_VERSION and QBSP2_VERSION;
 // Mod_LoadLump then "always use[s] alternate entrysize for BSP2" (the lumps' `entrysize32`).
+//
+// Xash's bsp30ext is a version 30 map with its own block of extra lumps (dextrahdr_t: "XASH", version 4)
+// straight after the header; its clipnodes may then be 32 bits a child (bsp.mjs, `entrySizesOf`).
 
 import { refuseLfsPointer } from "../lfs.mjs";
 
@@ -58,6 +61,8 @@ export const LUMP_NAMES = [
 const HEADER = { version: 0, lumps: INT32, sizeof: INT32 + LUMP_NAMES.length * LUMP.sizeof };
 /** How long the header is: no map is shorter. */
 export const HEADER_SIZE = HEADER.sizeof;
+/** Xash's dextrahdr_t after the header: IDEXTRAHEADER and EXTRA_VERSION (common/bspfile.h). */
+const XASH_EXTRA = { id: "XASH", version: 4, sizeof: 2 * INT32 };
 /** The text every entity lump holds, by which a lump of entities is told from any other. */
 const ENTITY_MARK = '"classname"';
 /**
@@ -100,7 +105,8 @@ function refuseOtherFormats(bytes) {
 
 /**
  * Where each lump of a map is: `{ version, format, blueShift, lumps: { name: { name, slot, offset, length,
- * inside } } }`. `version` is the header's first number (30, or BSP2_VERSION); `format` "bsp30" or "bsp2".
+ * inside } } }`. `version` is the header's first number (30, or BSP2_VERSION); `format` "bsp30", "bsp30ext"
+ * (version 30 with Xash's extra header, as Mod_LoadBmodelLumps tells it) or "bsp2".
  * `inside` is false for a lump that the header puts outside the file (a file cut short): nothing is thrown
  * for that here, so that a broken file can still be told about. Throws, in words, for a file that is not a
  * GoldSrc map at all.
@@ -125,7 +131,12 @@ export function locateLumps(bytes) {
     const inside = offset >= 0 && length >= 0 && offset + length <= bytes.length;
     lumps[name] = { name, slot, offset, length, inside };
   });
-  return { version, format: FORMATS[version], blueShift, lumps };
+  const extra =
+    version === BSP_VERSION &&
+    bytes.length >= HEADER.sizeof + XASH_EXTRA.sizeof &&
+    bytes.toString("latin1", HEADER.sizeof, HEADER.sizeof + INT32) === XASH_EXTRA.id &&
+    bytes.readInt32LE(HEADER.sizeof + INT32) === XASH_EXTRA.version;
+  return { version, format: extra ? "bsp30ext" : FORMATS[version], blueShift, lumps };
 }
 
 /** The same, for a file that must be whole: throws, naming the lump, when one lies outside the file. */

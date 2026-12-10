@@ -35,7 +35,7 @@ export function describeMap(bsp, bytes, file) {
     bounds: worldBounds(bsp),
     lumps: Object.fromEntries(
       LUMP_NAMES.map((name) => {
-        const size = entrySizesOf(bsp.format)[name];
+        const size = entrySizesOf(bsp.format, bsp.lumps)[name];
         return [name, defined({ bytes: bsp.lumps[name].length, entries: size ? bsp.lumps[name].length / size : undefined })];
       }),
     ),
