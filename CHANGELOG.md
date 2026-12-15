@@ -3,6 +3,13 @@
 The newest first. A version that changes what a model's file looks like, or that a model made before needs
 mending for, says so under **Mind**.
 
+## Unreleased
+
+- `smak map-viewer` draws the sky as the map's own picture: the server reads the six sides its `skyname`
+  names from the game's folders (`skyOf`), packs them into one picture (`/sky.png`), and the page looks each
+  pixel up by the way it is seen, as the engine lays the sides out (`skyColour`'s table). A Skybox box shows
+  it or the flat colour as before; a sky that is not found is a note, and the flat colour.
+
 ## 1.6.0, the map forge (2026-12-06)
 
 One new optional pack, ported from a Godot game's level forge and put into English whole (code, sheets, keys and

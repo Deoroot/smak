@@ -34,6 +34,7 @@
   <label><input type="checkbox" id="heights"> Floors coloured by height</label>
   <label><input type="checkbox" id="lit" checked> Light (a compiled map's)</label>
   <label><input type="checkbox" id="ceilings" checked> Ceilings and sky</label>
+  <label><input type="checkbox" id="skybox" checked> Skybox (the map's sky picture)</label>
   <label><input type="checkbox" id="tools"> Clip and tools' brushes</label>
   <label><input type="checkbox" id="things" checked> Entities</label>
   <label><input type="checkbox" id="arrows" checked> The way each faces</label>
@@ -57,16 +58,34 @@ if (!gl) document.body.textContent = "This browser has no WebGL.";
 // ── shaders ──
 const VERTEX = `
 attribute vec3 position; attribute vec2 uv; attribute vec2 luv; attribute vec3 normal;
-uniform mat4 matrix; varying vec2 vUv; varying vec2 vLuv; varying vec3 vNormal; varying float vZ;
-void main() { vUv = uv; vLuv = luv; vNormal = normal; vZ = position.z; gl_Position = matrix * vec4(position, 1.0); }`;
+uniform mat4 matrix; varying vec2 vUv; varying vec2 vLuv; varying vec3 vNormal; varying float vZ; varying vec3 vPos;
+void main() { vUv = uv; vLuv = luv; vNormal = normal; vZ = position.z; vPos = position; gl_Position = matrix * vec4(position, 1.0); }`;
 const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D picture; uniform sampler2D lightmap; uniform bool lit; uniform bool hasLight; uniform bool heights;
 uniform float bright; uniform float alpha; uniform vec2 zRange; uniform int kind;
-varying vec2 vUv; varying vec2 vLuv; varying vec3 vNormal; varying float vZ;
+uniform sampler2D skyPicture; uniform bool skyOn; uniform vec3 eye; uniform float skyEdge;
+varying vec2 vUv; varying vec2 vLuv; varying vec3 vNormal; varying float vZ; varying vec3 vPos;
+// the sky's picture along the way the eye looks, as the engine lays its six sides out (SMAK make/maps/sky.mjs
+// skyColour): the sides are three across and two down in one picture, +x, -x, +y over -y, +z, -z
+vec3 skyAt(vec3 d) {
+  vec3 a = abs(d); float side; float across; float upward;
+  if (a.x >= a.y && a.x >= a.z) { side = d.x > 0.0 ? 0.0 : 1.0; across = (d.x > 0.0 ? -d.y : d.y) / a.x; upward = d.z / a.x; }
+  else if (a.y >= a.z) { side = d.y > 0.0 ? 2.0 : 3.0; across = (d.y > 0.0 ? d.x : -d.x) / a.y; upward = d.z / a.y; }
+  else { side = d.z > 0.0 ? 4.0 : 5.0; across = -d.y / a.z; upward = (d.z > 0.0 ? -d.x : d.x) / a.z; }
+  float s = clamp((across + 1.0) * 0.5, skyEdge, 1.0 - skyEdge);
+  float t = clamp(1.0 - (upward + 1.0) * 0.5, skyEdge, 1.0 - skyEdge);
+  float column = mod(side, 3.0), row = floor(side / 3.0);
+  return texture2D(skyPicture, vec2((column + s) / 3.0, (row + t) / 2.0)).rgb;
+}
 vec3 ramp(float t) { return mix(mix(vec3(0.15,0.35,0.95), vec3(0.2,0.85,0.4), clamp(t*2.0,0.0,1.0)), vec3(0.98,0.45,0.2), clamp(t*2.0-1.0,0.0,1.0)); }
 void main() {
-  if (kind == 2) { gl_FragColor = vec4(0.55, 0.72, 0.92, 1.0); return; }           // sky
+  if (kind == 2 && skyOn && !heights) { gl_FragColor = vec4(skyAt(vPos - eye), 1.0); return; } // sky: its picture
+  if (kind == 2) { gl_FragColor = vec4(0.55, 0.72, 0.92, 1.0); return; }           // sky: a flat colour
   vec4 texel = texture2D(picture, vUv);
   if (texel.a < 0.5) discard;
   vec3 colour = texel.rgb;
@@ -129,7 +148,7 @@ const forwardOf = () => {
 };
 
 // ── the scene ──
-let scene = null, drawn = [], lineBuffer = null, lineCount = 0, lightTexture = null, version = null;
+let scene = null, drawn = [], lineBuffer = null, lineCount = 0, lightTexture = null, skyTexture = null, version = null;
 const textures = [];
 function textureFrom(url, nearest) {
   const texture = gl.createTexture();
@@ -182,6 +201,7 @@ async function load(keepCamera) {
   textures.length = 0;
   scene.textures.forEach((_, n) => textures.push(textureFrom(`/tex/${n}.png?v=${scene.version}`)));
   lightTexture = scene.lightmap ? textureFrom(`/lightmap.png?v=${scene.version}`, true) : null;
+  skyTexture = scene.sky ? textureFrom(`/sky.png?v=${scene.version}`, true) : null;
   drawn = [];
   for (const batch of scene.world) {
     // faces looking down are split from the rest, so that ceilings can be hidden
@@ -291,6 +311,13 @@ function draw() {
   gl.uniform1i(u("lightmap"), 1);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, lightTexture);
+  // the skybox: the map's sky picture on its sky faces, or the flat colour without it or with the box unticked
+  gl.uniform1i(u("skyPicture"), 2);
+  gl.uniform1i(u("skyOn"), skyTexture && $("skybox").checked ? 1 : 0);
+  gl.uniform3f(u("eye"), camera.eye[0], camera.eye[1], camera.eye[2]);
+  gl.uniform1f(u("skyEdge"), scene.sky ? 0.5 / scene.sky.side : 0);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, skyTexture);
   const attribute = (name, from, size) => { const at = gl.getAttribLocation(faces, name); gl.bindBuffer(gl.ARRAY_BUFFER, from); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); };
   const pass = (see) => {
     for (const part of drawn) {
