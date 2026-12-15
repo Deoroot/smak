@@ -138,8 +138,18 @@ function textureFrom(url, nearest) {
   const image = new Image();
   image.onload = () => {
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    const power = (image.width & (image.width - 1)) === 0 && (image.height & (image.height - 1)) === 0;
+    // WebGL 1 repeats only a picture whose sides are powers of two; the game scales the others to such sides, and so
+    // does this (a 160 x 160 wall clamped instead ran its edge's texels over the whole face). Not the lightmap.
+    const up = (n) => 2 ** Math.ceil(Math.log2(n));
+    let picture = image;
+    if (!nearest && (up(image.width) !== image.width || up(image.height) !== image.height)) {
+      picture = document.createElement("canvas");
+      picture.width = Math.min(up(image.width), 1024);
+      picture.height = Math.min(up(image.height), 1024);
+      picture.getContext("2d").drawImage(image, 0, 0, picture.width, picture.height);
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    const power = (picture.width & (picture.width - 1)) === 0 && (picture.height & (picture.height - 1)) === 0;
     if (power && !nearest) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
     else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, power ? gl.REPEAT : gl.CLAMP_TO_EDGE);
