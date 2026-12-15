@@ -564,8 +564,9 @@ into one picture with each corner's place on it, brush source's textures from th
 lists or the game's folders hold, tools' faces (clip, origin, trigger) and brush entities' faces apart, and
 each point entity as its model (posed by its `angles`, `body`, `skin`, `sequence`, `scale`, as the pictures
 draw it: `figuresOf`) or its box. `smak map-viewer` serves it to the browser: walked through with the mouse
-and the keys, floors coloured by height, ceilings and clips shown or hidden, an arrow the way each entity
-faces, a click on a thing says what it is; it loads again as its file changes (a sketch, a .map saved from an
+and the keys, floors coloured by height, ceilings and clips shown or hidden, the sky as the picture its
+`skyname` names when the game's folders hold it (`gfx/env/<name>rt` ... `dn`, read by `skyOf`; the page's Skybox
+box shows it or the flat colour), an arrow the way each entity faces, a click on a thing says what it is; it loads again as its file changes (a sketch, a .map saved from an
 editor, a .bsp compiled again). It is for the person; an agent looks with `map-view` and `map-props`.
 
 `propsOf(map, options)` holds each point entity that has a model or a body against the world: the share of

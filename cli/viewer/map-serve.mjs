@@ -13,6 +13,8 @@ import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { png } from "../../core/image.mjs";
 import { sceneOf3d, sceneTextureRgba } from "../../check/maps/scene3d.mjs";
+import { valueOf } from "../../core/maps/entities.mjs";
+import { skyOf } from "../../make/maps/sky.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HOST = "127.0.0.1";
@@ -44,6 +46,40 @@ function floorsOf(world) {
   return Number.isFinite(low) ? [low, high] : null;
 }
 
+/** The sky a map names: a compiled map's first entity's `skyname`, or a `.map` source's worldspawn's. */
+function skyNameOf(map) {
+  if (Array.isArray(map?.faces)) return valueOf(map.entities?.[0] ?? [], "skyname") ?? null;
+  return map?.worldspawn?.skyname ?? null;
+}
+
+/**
+ * The six sides of a sky as one picture, three across and two down in the order of `SKY_SIDES` (+x, -x, +y on
+ * top; -y, +z, -z under them), each side made the size of the largest; the page finds a pixel's side by the
+ * way it is looked at, as the engine does (sky.mjs `skyColour`). `{ width, height, rgba }`.
+ */
+function skyAtlas(sky) {
+  const side = Math.max(...sky.sides.map((one) => Math.max(one.width, one.height)));
+  const width = side * 3;
+  const height = side * 2;
+  const rgba = new Uint8Array(width * height * 4);
+  sky.sides.forEach((one, nth) => {
+    const left = (nth % 3) * side;
+    const top = Math.floor(nth / 3) * side;
+    for (let y = 0; y < side; y++) {
+      const fromRow = Math.min(one.height - 1, Math.floor((y * one.height) / side));
+      for (let x = 0; x < side; x++) {
+        const from = (fromRow * one.width + Math.min(one.width - 1, Math.floor((x * one.width) / side))) * 3;
+        const to = ((top + y) * width + left + x) * 4;
+        rgba[to] = one.rgb[from];
+        rgba[to + 1] = one.rgb[from + 1];
+        rgba[to + 2] = one.rgb[from + 2];
+        rgba[to + 3] = 255;
+      }
+    }
+  });
+  return { width, height, rgba };
+}
+
 /**
  * The viewer served. `load()` gives the map (a compiled map or brush source) as it is now; `files` are those
  * watched for a change; `options` go to `sceneOf3d` (folders, mod). Resolves with the server once it listens.
@@ -61,7 +97,17 @@ export function serveMapViewer({
     const version = versionOf(files);
     if (kept?.version === version) return kept;
     try {
-      const scene = sceneOf3d(load(), options);
+      const map = load();
+      const scene = sceneOf3d(map, options);
+      // the sky's picture, from the game's folders: drawn on the sky's faces while the page's Skybox box is ticked
+      const skyName = skyNameOf(map);
+      let sky = null;
+      const skyNotes = [];
+      if (skyName && options.folders?.length) {
+        const found = skyOf(skyName, options.folders);
+        if (found.sides) sky = found;
+        else skyNotes.push(`the sky's picture (skyname ${skyName}) is not drawn: ${found.why}; the sky is a flat colour`);
+      } else if (skyName) skyNotes.push(`the sky's picture (skyname ${skyName}) needs the game's folders (--game); the sky is a flat colour`);
       const triangles = [...scene.world, ...scene.things.flatMap((thing) => thing.batches)].reduce((sum, batch) => sum + batch.positions.length / 9, 0); // prettier-ignore
       const json = JSON.stringify({
         name,
@@ -78,9 +124,10 @@ export function serveMapViewer({
           height,
         })),
         lightmap: Boolean(scene.lightmap),
-        notes: scene.notes,
+        sky: sky ? { name: skyName, side: Math.max(...sky.sides.map((one) => Math.max(one.width, one.height))) } : null,
+        notes: [...scene.notes, ...skyNotes],
       });
-      kept = { version, scene, json, pictures: new Map() };
+      kept = { version, scene, sky, json, pictures: new Map() };
       const warned = scene.things.filter((thing) => thing.props?.warnings.length).length;
       const noted = scene.things.filter(
         (thing) => thing.props?.notes.length && !thing.props.warnings.length,
@@ -126,6 +173,13 @@ export function serveMapViewer({
           now.pictures.set("light", png(width, height, rgba));
         }
         return send(200, "image/png", now.pictures.get("light"));
+      }
+      if (url.pathname === "/sky.png" && now.sky) {
+        if (!now.pictures.has("sky")) {
+          const { width, height, rgba } = skyAtlas(now.sky);
+          now.pictures.set("sky", png(width, height, rgba));
+        }
+        return send(200, "image/png", now.pictures.get("sky"));
       }
       send(404, "text/plain", "not here");
     } catch (error) {
